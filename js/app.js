@@ -169,6 +169,22 @@ window.addEventListener('cloud-ready', () => {
         );
     }
 
+    function localDateTimeInput(dateValue = new Date()) {
+        const date = new Date(dateValue);
+        const pad = value => String(value).padStart(2, '0');
+
+        return (
+            date.getFullYear() + '-' +
+            pad(date.getMonth() + 1) + '-' +
+            pad(date.getDate()) + 'T' +
+            pad(date.getHours()) + ':' +
+            pad(date.getMinutes())
+        );
+    }
+
+    // The order form defaults to the current local date and time.
+    $('orderDateTime').value = localDateTimeInput();
+
     function formatDate(dateValue) {
         if (!dateValue) return '—';
 
@@ -197,12 +213,40 @@ window.addEventListener('cloud-ready', () => {
         }
     }
 
+    // Count the total quantity of drinks sold today, not saved transactions.
+    // Example: quantities 2 + 1 in one transaction increase the count by 3.
+    function updateHomeDailyOrderCount() {
+        const countElement = $('homeDailyOrderCount');
+        const dateElement = $('homeDailyOrderDate');
+        if (!countElement) return;
+
+        const todayKey = localDate(new Date());
+        const todaysOrders = db.orders.filter(order =>
+            order.status !== 'Voided' && localDate(order.createdAt) === todayKey
+        );
+        const totalDrinksSold = todaysOrders.reduce((total, order) => {
+            const orderQuantity = (order.items || []).reduce(
+                (itemTotal, item) => itemTotal + Math.max(0, Number(item.qty || 0)),
+                0
+            );
+            return total + orderQuantity;
+        }, 0);
+
+        countElement.textContent = String(totalDrinksSold);
+        if (dateElement) {
+            dateElement.textContent = new Date().toLocaleDateString('en-PH', {
+                weekday: 'short', month: 'short', day: 'numeric', year: 'numeric'
+            });
+        }
+    }
+
     // ============================================================
     // CLOCK
     // ============================================================
 
     function updateClock() {
         const now = new Date();
+        updateHomeDailyOrderCount();
 
         if ($('clock')) {
             $('clock').textContent = now.toLocaleTimeString(
@@ -767,10 +811,19 @@ window.addEventListener('cloud-ready', () => {
         button.disabled = true;
 
         const now = new Date().toISOString();
+        const selectedDateTime = $('orderDateTime').value;
+
+        if (!selectedDateTime || Number.isNaN(new Date(selectedDateTime).getTime())) {
+            toast('Please select a valid order date and time.');
+            button.disabled = false;
+            return;
+        }
+
+        const orderDateTime = new Date(selectedDateTime).toISOString();
 
         const order = {
             id: orderId(),
-            createdAt: now,
+            createdAt: orderDateTime,
 
             customer:
                 $('customer').value.trim() || 'Walk-in',
@@ -810,6 +863,7 @@ window.addEventListener('cloud-ready', () => {
             renderCart();
 
             $('customer').value = '';
+            $('orderDateTime').value = localDateTimeInput();
             $('tip').value = '0';
             $('discoverySource').value = '';
             $('payment').value = 'Cash';
@@ -818,7 +872,8 @@ window.addEventListener('cloud-ready', () => {
 
             toast(`Order ${order.id} saved!`);
 
-            navigate('orders');
+            // Keep the cashier on the homepage so the next order can be entered immediately.
+            navigate('pos');
 
         } catch (error) {
             console.error('Save order failed:', error);
@@ -1878,6 +1933,7 @@ window.addEventListener('cloud-ready', () => {
         renderGrid();
         renderOrders();
         renderReports();
+        updateHomeDailyOrderCount();
 
         // Avoid overwriting prices while the owner is typing.
         if (currentPage !== 'settings') {
@@ -1894,6 +1950,7 @@ window.addEventListener('cloud-ready', () => {
     renderOrders();
     renderReports();
     renderSettings();
+    updateHomeDailyOrderCount();
 
     // Signal that the POS interface is initialized.
     window.dispatchEvent(new Event('pos-ready'));
