@@ -48,6 +48,14 @@
 
             <!-- NEW ORDER PAGE -->
             <section id="page-pos" class="page active">
+                <div class="daily-order-summary" aria-live="polite">
+                    <div>
+                        <span class="daily-order-label">TODAY'S ORDERS</span>
+                        <strong id="homeDailyOrderCount">0</strong>
+                        <span class="daily-order-caption">Completed order entries saved today</span>
+                    </div>
+                    <span class="daily-order-date" id="homeDailyOrderDate">—</span>
+                </div>
                 <div class="workspace">
 
                     <!-- DRINK CATALOG -->
@@ -84,6 +92,16 @@
                                 Clear Current Cart
                             </button>
                         </div>
+
+                        <label class="label">
+                            Date &amp; Time
+                            <span>(select the actual order date and time)</span>
+                            <input
+                                id="orderDateTime"
+                                type="datetime-local"
+                                required
+                            >
+                        </label>
 
                         <label class="label">
                             Customer name
